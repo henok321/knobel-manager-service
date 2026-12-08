@@ -72,7 +72,7 @@ repos:
         entry: caddy:2-alpine caddy fmt --overwrite
         files: ^deploy/site\.caddy$
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: v2.16.1
     hooks:
       - id: hadolint-docker
         name: Lint Dockerfiles
