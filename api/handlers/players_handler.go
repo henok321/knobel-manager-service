@@ -39,7 +39,7 @@ func (h *PlayersHandler) CreatePlayer(writer http.ResponseWriter, request *http.
 		return
 	}
 
-	createPlayer, err := h.playersService.CreatePlayer(ctx, playersRequest, teamID, sub)
+	createPlayer, err := h.playersService.CreatePlayer(ctx, playersRequest, gameID, teamID, sub)
 	if err != nil {
 		respondError(ctx, writer, err)
 		return
@@ -49,7 +49,7 @@ func (h *PlayersHandler) CreatePlayer(writer http.ResponseWriter, request *http.
 	writeJSON(ctx, writer, http.StatusCreated, api.PlayersResponse{Player: entityPlayerToAPIPlayer(createPlayer)})
 }
 
-func (h *PlayersHandler) UpdatePlayer(writer http.ResponseWriter, request *http.Request, _ /* gameID */, _ /* teamID */, playerID int) {
+func (h *PlayersHandler) UpdatePlayer(writer http.ResponseWriter, request *http.Request, gameID, teamID, playerID int) {
 	ctx := request.Context()
 
 	sub, ok := userSub(writer, request)
@@ -69,7 +69,7 @@ func (h *PlayersHandler) UpdatePlayer(writer http.ResponseWriter, request *http.
 		return
 	}
 
-	updatePlayer, err := h.playersService.UpdatePlayer(ctx, playerID, playersRequest, sub)
+	updatePlayer, err := h.playersService.UpdatePlayer(ctx, gameID, teamID, playerID, playersRequest, sub)
 	if err != nil {
 		respondError(ctx, writer, err)
 		return
@@ -78,7 +78,7 @@ func (h *PlayersHandler) UpdatePlayer(writer http.ResponseWriter, request *http.
 	writeJSON(ctx, writer, http.StatusOK, api.PlayersResponse{Player: entityPlayerToAPIPlayer(updatePlayer)})
 }
 
-func (h *PlayersHandler) DeletePlayer(writer http.ResponseWriter, request *http.Request, _ /* gameID */, _ /* teamID */, playerID int) {
+func (h *PlayersHandler) DeletePlayer(writer http.ResponseWriter, request *http.Request, gameID, teamID, playerID int) {
 	ctx := request.Context()
 
 	sub, ok := userSub(writer, request)
@@ -86,7 +86,7 @@ func (h *PlayersHandler) DeletePlayer(writer http.ResponseWriter, request *http.
 		return
 	}
 
-	if err := h.playersService.DeletePlayer(ctx, playerID, sub); err != nil {
+	if err := h.playersService.DeletePlayer(ctx, gameID, teamID, playerID, sub); err != nil {
 		respondError(ctx, writer, err)
 		return
 	}
