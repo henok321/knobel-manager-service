@@ -13,13 +13,11 @@ import (
 )
 
 type TeamsService struct {
-	teamRepo     *TeamsRepository
 	gamesService *game.GamesService
 }
 
-func NewTeamsService(teamRepo *TeamsRepository, gamesService *game.GamesService) *TeamsService {
+func NewTeamsService(gamesService *game.GamesService) *TeamsService {
 	return &TeamsService{
-		teamRepo:     teamRepo,
 		gamesService: gamesService,
 	}
 }
@@ -65,18 +63,30 @@ func (s *TeamsService) CreateTeam(ctx context.Context, gameID int, sub string, r
 }
 
 func (s *TeamsService) UpdateTeam(ctx context.Context, gameID int, sub string, teamID int, request api.TeamsRequest) (entity.Team, error) {
-	gameByID, err := s.gamesService.FindByID(ctx, gameID, sub)
-	if err != nil {
-		return entity.Team{}, err
-	}
+	var updated entity.Team
 
-	for _, team := range gameByID.Teams {
-		if team.ID == teamID {
-			return s.teamRepo.UpdateTeamName(ctx, team, request.Name)
+	err := s.gamesService.WithinGameLock(ctx, gameID, sub, func(ctx context.Context, tx *gorm.DB, _ entity.Game) error {
+		txRepo := NewTeamsRepository(tx)
+
+		teamByID, err := txRepo.FindByID(ctx, teamID)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apperror.ErrTeamNotFound
+			}
+
+			return err
 		}
-	}
 
-	return entity.Team{}, apperror.ErrTeamNotFound
+		if teamByID.GameID != gameID {
+			return apperror.ErrTeamNotFound
+		}
+
+		updated, err = txRepo.UpdateTeamName(ctx, &teamByID, request.Name)
+
+		return err
+	})
+
+	return updated, err
 }
 
 func (s *TeamsService) DeleteTeam(ctx context.Context, gameID int, sub string, teamID int) error {
