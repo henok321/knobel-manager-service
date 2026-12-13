@@ -65,9 +65,9 @@ func SetupRouter(database *gorm.DB, authClient middleware.FirebaseAuth, healthSe
 	)
 
 	gameService := game.NewGamesService(game.NewGamesRepository(database), authClient)
-	playerService := player.NewPlayersService(player.NewPlayersRepository(database), team.NewTeamsRepository(database), gameService)
+	playerService := player.NewPlayersService(gameService)
 	tableService := table.NewTablesService(table.NewTablesRepository(database), gameService)
-	teamService := team.NewTeamsService(team.NewTeamsRepository(database), gameService)
+	teamService := team.NewTeamsService(gameService)
 	auditService := audit.NewEventsService(audit.NewEventsRepository(database), game.NewGamesRepository(database))
 
 	healthHandler := handlers.NewHealthHandler(healthService)

@@ -108,6 +108,18 @@ func TestTeams(t *testing.T) {
 				executeSQLFile(t, db, "./test_data/games_setup_with_team.sql")
 			},
 		},
+		"Update team in a running game": {
+			method:             "PUT",
+			endpoint:           "/games/1/teams/1",
+			requestBody:        `{"name":"Team 1 updated"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusOK,
+			expectedBody:       `{"team": {"id":1,"name":"Team 1 updated", "gameId":1}}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_assigned.sql")
+			},
+			assertions: assertTablesAssigned,
+		},
 		"Delete team": {
 			method:             "DELETE",
 			endpoint:           "/games/1/teams/1",

@@ -1,9 +1,11 @@
 package integrationtests
 
 import (
+	"bytes"
 	"database/sql"
 	"net/http"
 	"testing"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/assert"
@@ -148,6 +150,18 @@ func TestPlayers(t *testing.T) {
 				t.Helper()
 				assert.Equal(t, 1, countRows(t, db, "SELECT COUNT(*) FROM players WHERE player_name = 'Player 1'"), "player must not be renamed")
 			},
+		},
+		"Update player in a running game": {
+			method:             "PUT",
+			endpoint:           "/games/1/teams/1/players/1",
+			requestBody:        `{"name":"Player 1 Updated"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusOK,
+			expectedBody:       `{"player": {"id":1,"name":"Player 1 Updated","teamId": 1}}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_assigned.sql")
+			},
+			assertions: assertTablesAssigned,
 		},
 		"Update player forbidden": {
 			method:             "PUT",
@@ -309,4 +323,91 @@ func TestPlayers(t *testing.T) {
 			newTestRequest(t, tc, server, db)
 		})
 	}
+}
+
+func TestCreatePlayerInADeletedTeam(t *testing.T) {
+	dbConn := setupTestDatabase(t)
+
+	db, err := sql.Open("pgx", dbConn)
+	if err != nil {
+		t.Fatalf("Failed to open database connection: %v", err)
+	}
+
+	defer db.Close()
+
+	runGooseUp(t, db)
+
+	server := setupTestServer(t)
+
+	executeSQLFile(t, db, "./test_data/games_setup_with_team.sql")
+
+	defer executeSQLFile(t, db, "./test_data/cleanup.sql")
+
+	tx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("Failed to begin transaction: %v", err)
+	}
+
+	var gameID int
+	if err := tx.QueryRowContext(t.Context(), "SELECT id FROM games WHERE id = 1 FOR UPDATE").Scan(&gameID); err != nil {
+		t.Fatalf("Failed to lock the game: %v", err)
+	}
+
+	statusCodes := make(chan int, 1)
+
+	go func() {
+		body := bytes.NewBufferString(`{"name":"Player 9"}`)
+
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/games/1/teams/1/players", body)
+		if err != nil {
+			t.Errorf("failed to create request: %v", err)
+			statusCodes <- 0
+
+			return
+		}
+
+		request.Header.Set("Authorization", "Bearer sub-1")
+		request.Header.Set("Content-Type", "application/json")
+
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Errorf("failed to perform request: %v", err)
+			statusCodes <- 0
+
+			return
+		}
+
+		defer response.Body.Close()
+
+		statusCodes <- response.StatusCode
+	}()
+
+	waitForBlockedRequest(t, db)
+
+	if _, err := tx.ExecContext(t.Context(), "DELETE FROM teams WHERE id = 1"); err != nil {
+		t.Fatalf("Failed to delete the team: %v", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("Failed to commit the transaction: %v", err)
+	}
+
+	assert.Equal(t, http.StatusNotFound, <-statusCodes, "a player in a team that is gone must be a 404")
+	assert.Zero(t, countRows(t, db, "SELECT COUNT(*) FROM players"))
+}
+
+func waitForBlockedRequest(t *testing.T, db *sql.DB) {
+	t.Helper()
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for time.Now().Before(deadline) {
+		if countRows(t, db, "SELECT COUNT(*) FROM pg_locks WHERE NOT granted") > 0 {
+			return
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatal("the request never reached the game row lock")
 }

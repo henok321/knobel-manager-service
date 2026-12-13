@@ -159,6 +159,18 @@ func ensureTransitionAllowed(game entity.Game, counts Counts, next entity.GameSt
 	}
 }
 
+// Runs write under the game row lock without the setup guards, for changes that stay legal in every status.
+func (s *GamesService) WithinGameLock(ctx context.Context, gameID int, sub string, write func(ctx context.Context, tx *gorm.DB, game entity.Game) error) error {
+	return s.repo.WithinTransaction(ctx, func(ctx context.Context, txRepo *GamesRepository) error {
+		game, err := lockGame(ctx, txRepo, gameID, sub)
+		if err != nil {
+			return err
+		}
+
+		return write(ctx, txRepo.db, game)
+	})
+}
+
 func (s *GamesService) WithinSetup(ctx context.Context, gameID int, sub string, write func(ctx context.Context, tx *gorm.DB, game entity.Game) error) error {
 	return s.repo.WithinTransaction(ctx, func(ctx context.Context, txRepo *GamesRepository) error {
 		game, err := lockGame(ctx, txRepo, gameID, sub)
@@ -209,11 +221,13 @@ func teamsMap(game entity.Game) map[int][]int {
 }
 
 func (s *GamesService) DeleteGame(ctx context.Context, id int, sub string) error {
-	if _, err := s.FindByID(ctx, id, sub); err != nil {
-		return err
-	}
+	return s.repo.WithinTransaction(ctx, func(ctx context.Context, txRepo *GamesRepository) error {
+		if _, err := lockGame(ctx, txRepo, id, sub); err != nil {
+			return err
+		}
 
-	return s.repo.DeleteGame(ctx, id)
+		return txRepo.DeleteGame(ctx, id)
+	})
 }
 
 func (s *GamesService) AddOwner(ctx context.Context, gameID int, callerSub, email string) (entity.Game, error) {
