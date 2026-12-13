@@ -50,6 +50,8 @@ var errorResponses = []struct {
 	{apperror.ErrPlayerNotFound, "Player not found", http.StatusNotFound},
 	{apperror.ErrRoundOrTableNotFound, "Round or table not found", http.StatusNotFound},
 	{apperror.ErrInvalidScore, "Invalid score", http.StatusBadRequest},
+	{apperror.ErrInvalidName, "Invalid name", http.StatusBadRequest},
+	{apperror.ErrInvalidGameConfig, "Invalid game configuration", http.StatusBadRequest},
 	{apperror.ErrTeamSizeNotAllowed, "Invalid team size", http.StatusBadRequest},
 	{apperror.ErrInvalidGameSetup, "Invalid game setup", http.StatusConflict},
 	{apperror.ErrGameIncomplete, "Game is incomplete", http.StatusConflict},

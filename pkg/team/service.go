@@ -23,6 +23,10 @@ func NewTeamsService(gamesService *game.GamesService) *TeamsService {
 }
 
 func (s *TeamsService) CreateTeam(ctx context.Context, gameID int, sub string, request api.TeamsRequest) (entity.Team, error) {
+	if err := entity.ValidateName(request.Name); err != nil {
+		return entity.Team{}, err
+	}
+
 	var created entity.Team
 
 	err := s.gamesService.WithinSetup(ctx, gameID, sub, func(ctx context.Context, tx *gorm.DB, gameByID entity.Game) error {
@@ -39,6 +43,10 @@ func (s *TeamsService) CreateTeam(ctx context.Context, gameID int, sub string, r
 
 		if request.Players != nil {
 			for i, player := range *request.Players {
+				if err := entity.ValidateName(player.Name); err != nil {
+					return err
+				}
+
 				players[i] = &entity.Player{Name: player.Name}
 			}
 		}
@@ -63,6 +71,10 @@ func (s *TeamsService) CreateTeam(ctx context.Context, gameID int, sub string, r
 }
 
 func (s *TeamsService) UpdateTeam(ctx context.Context, gameID int, sub string, teamID int, request api.TeamsRequest) (entity.Team, error) {
+	if err := entity.ValidateName(request.Name); err != nil {
+		return entity.Team{}, err
+	}
+
 	var updated entity.Team
 
 	err := s.gamesService.WithinGameLock(ctx, gameID, sub, func(ctx context.Context, tx *gorm.DB, _ entity.Game) error {

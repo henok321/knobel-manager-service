@@ -32,11 +32,6 @@ func (t *TeamsHandler) CreateTeam(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 
-	if teamsRequest.Name == "" {
-		JSONError(ctx, writer, http.StatusBadRequest, "Missing required fields")
-		return
-	}
-
 	createdTeam, err := t.service.CreateTeam(ctx, gameID, sub, teamsRequest)
 	if err != nil {
 		respondError(ctx, writer, err)
@@ -59,11 +54,6 @@ func (t *TeamsHandler) UpdateTeam(writer http.ResponseWriter, request *http.Requ
 
 	if err := json.NewDecoder(request.Body).Decode(&teamsRequest); err != nil {
 		JSONError(ctx, writer, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	if teamsRequest.Name == "" {
-		JSONError(ctx, writer, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 

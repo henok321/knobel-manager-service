@@ -34,11 +34,6 @@ func (h *PlayersHandler) CreatePlayer(writer http.ResponseWriter, request *http.
 		return
 	}
 
-	if playersRequest.Name == "" {
-		JSONError(ctx, writer, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-
 	createPlayer, err := h.playersService.CreatePlayer(ctx, playersRequest, gameID, teamID, sub)
 	if err != nil {
 		respondError(ctx, writer, err)
@@ -61,11 +56,6 @@ func (h *PlayersHandler) UpdatePlayer(writer http.ResponseWriter, request *http.
 
 	if err := json.NewDecoder(request.Body).Decode(&playersRequest); err != nil {
 		JSONError(ctx, writer, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	if playersRequest.Name == "" {
-		JSONError(ctx, writer, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 

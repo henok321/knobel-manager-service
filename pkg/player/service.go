@@ -22,6 +22,10 @@ func NewPlayersService(gamesService *game.GamesService) *PlayersService {
 }
 
 func (s PlayersService) CreatePlayer(ctx context.Context, request api.PlayersRequest, gameID, teamID int, sub string) (entity.Player, error) {
+	if err := entity.ValidateName(request.Name); err != nil {
+		return entity.Player{}, err
+	}
+
 	var created entity.Player
 
 	err := s.gamesService.WithinSetup(ctx, gameID, sub, func(ctx context.Context, tx *gorm.DB, gameByID entity.Game) error {
@@ -82,6 +86,10 @@ func findPlayer(ctx context.Context, repo *PlayersRepository, gameID, teamID, id
 }
 
 func (s PlayersService) UpdatePlayer(ctx context.Context, gameID, teamID, id int, request api.PlayersRequest, sub string) (entity.Player, error) {
+	if err := entity.ValidateName(request.Name); err != nil {
+		return entity.Player{}, err
+	}
+
 	var updated entity.Player
 
 	err := s.gamesService.WithinGameLock(ctx, gameID, sub, func(ctx context.Context, tx *gorm.DB, _ entity.Game) error {

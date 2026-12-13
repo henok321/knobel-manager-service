@@ -21,4 +21,6 @@ var (
 	ErrNotEnoughTeams          = errors.New("not enough teams to assign tables")
 	ErrInvalidStatusTransition = errors.New("invalid game status transition")
 	ErrGameNotInProgress       = errors.New("game is not in progress")
+	ErrInvalidName             = errors.New("invalid name")
+	ErrInvalidGameConfig       = errors.New("invalid game configuration")
 )

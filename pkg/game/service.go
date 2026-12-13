@@ -58,6 +58,10 @@ func (s *GamesService) FindByID(ctx context.Context, id int, sub string) (entity
 }
 
 func (s *GamesService) CreateGame(ctx context.Context, sub string, game *api.GameCreateRequest) (entity.Game, error) {
+	if err := entity.ValidateGameConfig(game.Name, game.TeamSize, game.TableSize, game.NumberOfRounds); err != nil {
+		return entity.Game{}, err
+	}
+
 	gameModel := entity.Game{
 		Name:           game.Name,
 		TeamSize:       game.TeamSize,
@@ -78,6 +82,10 @@ func lockGame(ctx context.Context, txRepo *GamesRepository, gameID int, sub stri
 }
 
 func (s *GamesService) UpdateGame(ctx context.Context, id int, sub string, request api.GameUpdateRequest) (entity.Game, error) {
+	if err := entity.ValidateGameConfig(request.Name, request.TeamSize, request.TableSize, request.NumberOfRounds); err != nil {
+		return entity.Game{}, err
+	}
+
 	var updated entity.Game
 
 	err := s.repo.WithinTransaction(ctx, func(ctx context.Context, txRepo *GamesRepository) error {

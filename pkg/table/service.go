@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 
 	"gorm.io/gorm"
 
@@ -60,6 +61,12 @@ func (t *TablesService) FindTable(ctx context.Context, gameID, roundNumber, tabl
 }
 
 func (t *TablesService) UpdateScore(ctx context.Context, gameID, roundNumber, tableNumber int, sub string, scoresRequest api.ScoresRequest) (entity.GameTable, error) {
+	for _, score := range scoresRequest.Scores {
+		if score.Score < math.MinInt32 || score.Score > math.MaxInt32 {
+			return entity.GameTable{}, apperror.ErrInvalidScore
+		}
+	}
+
 	var updated entity.GameTable
 
 	err := t.repo.WithinTransaction(ctx, func(ctx context.Context, tx *gorm.DB) error {
