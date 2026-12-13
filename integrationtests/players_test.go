@@ -53,6 +53,21 @@ func TestPlayers(t *testing.T) {
 				assert.Equal(t, 1, countRows(t, db, "SELECT COUNT(*) FROM players"), "player must not be created")
 			},
 		},
+		"Create player in a full team": {
+			method:             "POST",
+			endpoint:           "/games/1/teams/1/players",
+			requestBody:        `{"name":"Player 5"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusBadRequest,
+			expectedBody:       `{"error":"Invalid team size"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_team_full.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Equal(t, 4, countRows(t, db, "SELECT COUNT(*) FROM players"), "player must not be created")
+			},
+		},
 		"Create player invalid body": {
 			method:             "POST",
 			endpoint:           "/games/1/teams/1/players",
