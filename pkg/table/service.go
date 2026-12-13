@@ -58,6 +58,8 @@ func (t *TablesService) UpdateScore(ctx context.Context, gameID, roundNumber, ta
 			return entity.GameTable{}, apperror.ErrInvalidScore
 		}
 
+		delete(seatedPlayers, s.PlayerId)
+
 		if existingScore, exists := existingScores[s.PlayerId]; exists {
 			existingScore.Score = s.Score
 			scores = append(scores, existingScore)

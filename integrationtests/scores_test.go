@@ -9,6 +9,18 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func tableOneScores(t *testing.T, db *sql.DB) string {
+	t.Helper()
+
+	var scores string
+	if err := db.QueryRowContext(t.Context(),
+		"SELECT COALESCE(string_agg(player_id || ':' || score, ',' ORDER BY id), '') FROM scores WHERE table_id = 1").Scan(&scores); err != nil {
+		t.Fatalf("failed to query scores: %v", err)
+	}
+
+	return scores
+}
+
 func TestScores(t *testing.T) {
 	tests := map[string]testCase{
 		"Add new score for game": {
@@ -121,6 +133,37 @@ func TestScores(t *testing.T) {
 					t.Fatalf("failed to query scores: %v", err)
 				}
 				assert.Equal(t, 0, count, "no score row may be written for a player not seated at the table")
+			},
+		},
+		"Reject duplicate player id on a table without scores": {
+			method:             "PUT",
+			endpoint:           "/games/1/rounds/1/tables/1/scores",
+			expectedStatusCode: http.StatusBadRequest,
+			expectedBody:       `{"error":"Invalid score"}`,
+			requestBody:        `{"scores": [{"playerId":1,"score":6},{"playerId":1,"score":3},{"playerId":9,"score":2},{"playerId":13,"score":1}]}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_assigned.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Zero(t, countRows(t, db, "SELECT COUNT(*) FROM scores"), "a rejected submission must write no score")
+			},
+		},
+		"Reject duplicate player id on a table with scores": {
+			method:             "PUT",
+			endpoint:           "/games/1/rounds/1/tables/1/scores",
+			expectedStatusCode: http.StatusBadRequest,
+			expectedBody:       `{"error":"Invalid score"}`,
+			// Player 13's stored score would be silently kept if the duplicate passed the seat check.
+			requestBody:    `{"scores": [{"playerId":1,"score":6},{"playerId":1,"score":3},{"playerId":9,"score":2},{"playerId":13,"score":1}]}`,
+			requestHeaders: map[string]string{"Authorization": "Bearer sub-1"},
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_assigned_with_scores.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Equal(t, "1:5,5:3,9:2,13:1", tableOneScores(t, db), "a rejected submission must leave the stored scores untouched")
 			},
 		},
 		"Update score invalid request body": {
