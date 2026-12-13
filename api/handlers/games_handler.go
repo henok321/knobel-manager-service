@@ -125,12 +125,6 @@ func (h *GamesHandler) CreateGame(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 
-	if gameCreateRequest.Name == "" || gameCreateRequest.NumberOfRounds == 0 ||
-		gameCreateRequest.TeamSize == 0 || gameCreateRequest.TableSize == 0 {
-		JSONError(ctx, writer, http.StatusBadRequest, "Missing required fields")
-		return
-	}
-
 	createdGame, err := h.gamesService.CreateGame(ctx, sub, &gameCreateRequest)
 	if err != nil {
 		respondError(ctx, writer, err)
@@ -155,12 +149,6 @@ func (h *GamesHandler) UpdateGame(writer http.ResponseWriter, request *http.Requ
 	gameUpdateRequest := api.GameUpdateRequest{}
 
 	if err := json.NewDecoder(request.Body).Decode(&gameUpdateRequest); err != nil {
-		JSONError(ctx, writer, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-
-	if gameUpdateRequest.Name == "" || gameUpdateRequest.NumberOfRounds == 0 ||
-		gameUpdateRequest.TeamSize == 0 || gameUpdateRequest.TableSize == 0 {
 		JSONError(ctx, writer, http.StatusBadRequest, "Invalid request body")
 		return
 	}
