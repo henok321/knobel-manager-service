@@ -18,8 +18,39 @@ func TestPlayers(t *testing.T) {
 			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
 			expectedStatusCode: http.StatusCreated,
 			expectedBody:       `{"player": {"id":1,"name":"Player 1", "teamId":1}}`,
+			expectedHeaders:    map[string]string{"Location": "/games/1/teams/1/players/1"},
 			setup: func(db *sql.DB) {
 				executeSQLFile(t, db, "./test_data/games_setup_with_team.sql")
+			},
+		},
+		"Create player with a game the team does not belong to": {
+			method:             "POST",
+			endpoint:           "/games/2/teams/1/players",
+			requestBody:        `{"name":"Player 2"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusNotFound,
+			expectedBody:       `{"error":"Team not found"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_two_games.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Equal(t, 1, countRows(t, db, "SELECT COUNT(*) FROM players"), "player must not be created")
+			},
+		},
+		"Create player with a team of another game": {
+			method:             "POST",
+			endpoint:           "/games/1/teams/2/players",
+			requestBody:        `{"name":"Player 2"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusNotFound,
+			expectedBody:       `{"error":"Team not found"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_two_games.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Equal(t, 1, countRows(t, db, "SELECT COUNT(*) FROM players"), "player must not be created")
 			},
 		},
 		"Create player invalid body": {
@@ -73,6 +104,36 @@ func TestPlayers(t *testing.T) {
 				executeSQLFile(t, db, "./test_data/games_setup_with_team.sql")
 			},
 		},
+		"Update player with a game the team does not belong to": {
+			method:             "PUT",
+			endpoint:           "/games/2/teams/1/players/1",
+			requestBody:        `{"name":"Player 1 Updated"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusNotFound,
+			expectedBody:       `{"error":"Player not found"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_two_games.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Equal(t, 1, countRows(t, db, "SELECT COUNT(*) FROM players WHERE player_name = 'Player 1'"), "player must not be renamed")
+			},
+		},
+		"Update player with a team that does not own the player": {
+			method:             "PUT",
+			endpoint:           "/games/1/teams/2/players/1",
+			requestBody:        `{"name":"Player 1 Updated"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusNotFound,
+			expectedBody:       `{"error":"Player not found"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_two_games.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Equal(t, 1, countRows(t, db, "SELECT COUNT(*) FROM players WHERE player_name = 'Player 1'"), "player must not be renamed")
+			},
+		},
 		"Update player forbidden": {
 			method:             "PUT",
 			endpoint:           "/games/1/teams/1/players/1",
@@ -99,6 +160,34 @@ func TestPlayers(t *testing.T) {
 			expectedStatusCode: http.StatusNotFound,
 			setup: func(db *sql.DB) {
 				executeSQLFile(t, db, "./test_data/games_setup_with_team.sql")
+			},
+		},
+		"Delete player with a game the team does not belong to": {
+			method:             "DELETE",
+			endpoint:           "/games/2/teams/1/players/1",
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusNotFound,
+			expectedBody:       `{"error":"Player not found"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_two_games.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Equal(t, 1, countRows(t, db, "SELECT COUNT(*) FROM players WHERE id = 1"), "player must not be deleted")
+			},
+		},
+		"Delete player with a team that does not own the player": {
+			method:             "DELETE",
+			endpoint:           "/games/1/teams/2/players/1",
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusNotFound,
+			expectedBody:       `{"error":"Player not found"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_two_games.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				assert.Equal(t, 1, countRows(t, db, "SELECT COUNT(*) FROM players WHERE id = 1"), "player must not be deleted")
 			},
 		},
 		"Delete player forbidden": {
