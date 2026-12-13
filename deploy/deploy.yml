@@ -87,7 +87,6 @@
         # root-equivalent through the socket anyway
         group: docker
         mode: "0640"
-        backup: true
       no_log: true
 
     - name: Caddy site
