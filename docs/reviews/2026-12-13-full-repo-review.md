@@ -1,6 +1,6 @@
 # Full repository review (2026-12-13)
 
-Review of the whole repo at `74b67c3` covering security, architecture, performance, code style and best practices. Three independent review passes; the top findings were re-checked against the code. Findings are open unless marked otherwise.
+Review of the whole repo at `74b67c3` covering security, architecture, performance, code style and best practices. Three independent review passes; the top findings were re-checked against the code. All 20 findings were fixed on branch `fix/review-findings`, one commit per finding; the commit messages name the change. The items under "Left out" remain open.
 
 **Assumed load:** hobby tournaments, a few concurrent organisers, 10–50 teams of 4–5, a few rounds, single instance + Postgres on a VPS.
 
