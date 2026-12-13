@@ -141,8 +141,7 @@ func setupTestServer(t *testing.T) *httptest.Server {
 	})
 
 	dbChecker := healthpkg.NewDatabaseChecker(database, 500*time.Millisecond)
-	firebaseChecker := healthpkg.NewFirebaseChecker(mock.FirebaseAuthMock{}, 500*time.Millisecond)
-	healthService := healthpkg.NewService(dbChecker, firebaseChecker)
+	healthService := healthpkg.NewService(dbChecker)
 
 	openAPIConfig, err := os.ReadFile(filepath.Join("..", "openapi", "openapi.yaml"))
 	if err != nil {

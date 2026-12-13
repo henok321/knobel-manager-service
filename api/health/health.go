@@ -2,6 +2,7 @@ package health
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/henok321/knobel-manager-service/gen/health"
 )
@@ -29,7 +30,9 @@ func (s *Service) Readiness(ctx context.Context) health.HealthCheckDetailedRespo
 		result := check{Status: health.HealthCheckDetailedResponseChecksStatusPass}
 
 		if err := checker.Check(ctx); err != nil {
-			message := err.Error()
+			// the response is public, the cause is not
+			slog.ErrorContext(ctx, "Health check failed", "checker", checker.Name(), "error", err)
+			message := "unavailable"
 			result.Status = health.HealthCheckDetailedResponseChecksStatusFail
 			result.Message = &message
 			status = health.HealthCheckDetailedResponseStatusFail

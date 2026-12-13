@@ -48,7 +48,7 @@ func (e HealthCheckDetailedResponseStatus) Valid() bool {
 
 // HealthCheckDetailedResponse defines model for HealthCheckDetailedResponse.
 type HealthCheckDetailedResponse struct {
-	// Checks Example: {"database":{"status":"pass"},"firebase":{"status":"pass"}}
+	// Checks Example: {"database":{"status":"pass"}}
 	Checks *map[string]struct {
 		Message *string                                 `json:"message,omitempty"`
 		Status  HealthCheckDetailedResponseChecksStatus `json:"status"`
