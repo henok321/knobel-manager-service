@@ -39,14 +39,10 @@ func (t *TablesRepository) FindTable(ctx context.Context, sub string, gameID, ro
 	return tableEntity, nil
 }
 
-func (t *TablesRepository) GameStatus(ctx context.Context, gameID int) (entity.GameStatus, error) {
-	var game entity.Game
-
-	if err := t.db.WithContext(ctx).Select("status").First(&game, gameID).Error; err != nil {
-		return "", err
-	}
-
-	return game.Status, nil
+func (t *TablesRepository) WithinTransaction(ctx context.Context, operation func(ctx context.Context, tx *gorm.DB) error) error {
+	return t.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return operation(ctx, tx)
+	})
 }
 
 func (t *TablesRepository) UpdateTable(ctx context.Context, table *entity.GameTable) (entity.GameTable, error) {
