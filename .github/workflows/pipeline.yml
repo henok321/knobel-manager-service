@@ -210,4 +210,6 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$KEY" >~/.ssh/id && chmod 600 ~/.ssh/id
           printf '%s\n' "$HOST_KEY" >~/.ssh/known_hosts
-          ansible-playbook -i "$HOST," -u root --private-key ~/.ssh/id deploy/deploy.yml
+          # the mutable "main" tag can point at an older build that finished later
+          ansible-playbook -i "$HOST," -u root --private-key ~/.ssh/id \
+            -e image_tag="main-${GITHUB_SHA:0:7}" deploy/deploy.yml
