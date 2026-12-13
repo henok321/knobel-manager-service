@@ -224,6 +224,15 @@ func (s *GamesService) AddOwner(ctx context.Context, gameID int, callerSub, emai
 
 	record, err := s.users.GetUserByEmail(ctx, email)
 	if err != nil {
+		if middleware.IsUserNotFound(err) {
+			return entity.Game{}, apperror.ErrUserNotFound
+		}
+
+		return entity.Game{}, fmt.Errorf("cannot look up user by email: %w", err)
+	}
+
+	// An unverified address is indistinguishable from a missing one: no oracle for self-registered emails.
+	if !record.EmailVerified {
 		return entity.Game{}, apperror.ErrUserNotFound
 	}
 

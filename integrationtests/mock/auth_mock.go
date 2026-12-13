@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"firebase.google.com/go/v4/auth"
+
+	"github.com/henok321/knobel-manager-service/api/middleware"
 )
 
 type FirebaseAuthMock struct{}
@@ -23,10 +25,21 @@ func (m FirebaseAuthMock) VerifyIDToken(_ context.Context, idToken string) (*aut
 }
 
 // GetUserByEmail fails for anything but "<uid>@example.org", as the real client does.
+// "unverified" and "broken" exercise the two error shapes the real client can produce.
 func (m FirebaseAuthMock) GetUserByEmail(_ context.Context, email string) (*auth.UserRecord, error) {
+	switch email {
+	case "broken@example.org":
+		return nil, fmt.Errorf("firebase is unavailable")
+	case "unverified@example.org":
+		record := userRecord("unverified")
+		record.EmailVerified = false
+
+		return record, nil
+	}
+
 	uid, ok := strings.CutSuffix(email, "@example.org")
 	if !ok || uid == "" || uid == "ghost" {
-		return nil, fmt.Errorf("user not found: %s", email)
+		return nil, middleware.ErrUserNotFound
 	}
 
 	return userRecord(uid), nil
@@ -45,5 +58,5 @@ func (m FirebaseAuthMock) GetUsers(_ context.Context, identifiers []auth.UserIde
 }
 
 func userRecord(uid string) *auth.UserRecord {
-	return &auth.UserRecord{UserInfo: &auth.UserInfo{UID: uid, Email: uid + "@example.org"}}
+	return &auth.UserRecord{UserInfo: &auth.UserInfo{UID: uid, Email: uid + "@example.org"}, EmailVerified: true}
 }

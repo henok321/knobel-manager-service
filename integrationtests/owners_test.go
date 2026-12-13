@@ -39,6 +39,34 @@ func TestOwners(t *testing.T) {
 				executeSQLFile(t, db, "./test_data/games_setup.sql")
 			},
 		},
+		"Add owner unverified email": {
+			method:             "POST",
+			endpoint:           "/games/1/owners",
+			requestBody:        `{"email":"unverified@example.org"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusUnprocessableEntity,
+			expectedBody:       `{"error":"No user found for the given email"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+
+				assert.Equal(t, 0, countRows(t, db, "SELECT count(*) FROM game_owners WHERE owner_sub='unverified'"),
+					"an unverified address must not become an owner")
+			},
+		},
+		"Add owner fails while Firebase is unavailable": {
+			method:             "POST",
+			endpoint:           "/games/1/owners",
+			requestBody:        `{"email":"broken@example.org"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusInternalServerError,
+			expectedBody:       `{"error":"Internal server error"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup.sql")
+			},
+		},
 		"Add owner already owner": {
 			method:             "POST",
 			endpoint:           "/games/1/owners",
