@@ -2,6 +2,8 @@ package integrationtests
 
 import (
 	"database/sql"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -419,5 +421,68 @@ func TestGames(t *testing.T) {
 			defer executeSQLFile(t, db, "./test_data/cleanup.sql")
 			newTestRequest(t, tc, server, db)
 		})
+	}
+}
+
+func TestGameOwnersBeyondFirebaseLookupLimit(t *testing.T) {
+	const ownerCount = 101
+
+	dbConn := setupTestDatabase(t)
+
+	db, err := sql.Open("pgx", dbConn)
+	if err != nil {
+		t.Fatalf("Failed to open database connection: %v", err)
+	}
+
+	defer db.Close()
+
+	runGooseUp(t, db)
+
+	server := setupTestServer(t)
+
+	executeSQLFile(t, db, "./test_data/games_setup.sql")
+
+	defer executeSQLFile(t, db, "./test_data/cleanup.sql")
+
+	for i := 2; i <= ownerCount; i++ {
+		if _, err := db.ExecContext(t.Context(), "INSERT INTO game_owners (game_id, owner_sub) VALUES (1, $1)", fmt.Sprintf("owner-%d", i)); err != nil {
+			t.Fatalf("Failed to add owner %d: %v", i, err)
+		}
+	}
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/games/1", nil)
+	if err != nil {
+		t.Fatalf("Failed to create request: %v", err)
+	}
+
+	request.Header.Set("Authorization", "Bearer sub-1")
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatalf("Failed to perform request: %v", err)
+	}
+	defer response.Body.Close()
+
+	assert.Equal(t, http.StatusOK, response.StatusCode)
+
+	var body struct {
+		Game struct {
+			Owners []struct {
+				OwnerSub string  `json:"ownerSub"`
+				Email    *string `json:"email"`
+			} `json:"owners"`
+		} `json:"game"`
+	}
+
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatalf("Failed to decode response: %v", err)
+	}
+
+	assert.Len(t, body.Game.Owners, ownerCount)
+
+	for _, owner := range body.Game.Owners {
+		if assert.NotNil(t, owner.Email, "owner %s must keep its email beyond the 100 identifier limit", owner.OwnerSub) {
+			assert.Equal(t, owner.OwnerSub+"@example.org", *owner.Email)
+		}
 	}
 }
