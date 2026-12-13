@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -17,6 +18,14 @@ type FirebaseAuth interface {
 	VerifyIDToken(ctx context.Context, idToken string) (*auth.Token, error)
 	GetUserByEmail(ctx context.Context, email string) (*auth.UserRecord, error)
 	GetUsers(ctx context.Context, identifiers []auth.UserIdentifier) (*auth.GetUsersResult, error)
+}
+
+// ErrUserNotFound lets a stand-in for the Firebase client report a missing user: the SDK's own
+// user-not-found error is internal and cannot be built outside firebase.google.com/go/v4.
+var ErrUserNotFound = errors.New("user not found")
+
+func IsUserNotFound(err error) bool {
+	return auth.IsUserNotFound(err) || errors.Is(err, ErrUserNotFound)
 }
 
 type User struct {
