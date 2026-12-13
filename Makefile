@@ -1,10 +1,10 @@
 
 .DEFAULT_GOAL := all
 
-GOARCH ?= $(shell uname -m)
-GOOS ?= $(shell uname -s | tr '[:upper:]' '[:lower:]')
+GOARCH ?= $(shell go env GOARCH)
+GOOS ?= $(shell go env GOOS)
 OUTPUT := bin/knobel-manager-service
-BUILD_FLAGS := -a -ldflags="-s -w -extldflags '-static'"
+BUILD_FLAGS := -ldflags="-s -w -extldflags '-static'"
 CMD_DIR := ./cmd
 
 .PHONY: all help check-deps setup reset openapi-generate openapi-validate lint lint-all update test build clean
