@@ -168,8 +168,7 @@ func main() {
 	}
 
 	dbChecker := healthpkg.NewDatabaseChecker(gormDB, 500*time.Millisecond)
-	firebaseChecker := healthpkg.NewFirebaseChecker(authClient, 500*time.Millisecond)
-	healthService := healthpkg.NewService(dbChecker, firebaseChecker)
+	healthService := healthpkg.NewService(dbChecker)
 
 	openAPIConfig, swaggerDocs, err := setupOpenAPIConfig()
 	if err != nil {

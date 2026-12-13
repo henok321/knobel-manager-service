@@ -78,10 +78,7 @@ func TestHealthCheck(t *testing.T) {
 		dbCheck, exists := checks["database"]
 		require.True(t, exists, "Database check should be present")
 		assert.Equal(t, health.HealthCheckDetailedResponseChecksStatus("pass"), dbCheck.Status)
-
-		firebaseCheck, exists := checks["firebase"]
-		require.True(t, exists, "Firebase check should be present")
-		assert.Equal(t, health.HealthCheckDetailedResponseChecksStatus("pass"), firebaseCheck.Status)
+		assert.Len(t, checks, 1)
 	})
 
 	t.Run("readiness check database not available fail", func(t *testing.T) {
@@ -121,9 +118,8 @@ func TestHealthCheck(t *testing.T) {
 		dbCheck, exists := checks["database"]
 		require.True(t, exists, "Database check should be present")
 		assert.Equal(t, health.HealthCheckDetailedResponseChecksStatus("fail"), dbCheck.Status)
-
-		firebaseCheck, exists := checks["firebase"]
-		require.True(t, exists, "Firebase check should be present")
-		assert.Equal(t, health.HealthCheckDetailedResponseChecksStatus("pass"), firebaseCheck.Status)
+		require.NotNil(t, dbCheck.Message)
+		assert.Equal(t, "unavailable", *dbCheck.Message, "the public response must not carry the database error")
+		assert.Len(t, checks, 1)
 	})
 }
