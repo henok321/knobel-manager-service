@@ -1,0 +1,18 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      // global default: disabled
+      "vscode": {
+        "type": "remote",
+        "url": "http://127.0.0.1:9876/mcp",
+      },
+    },
+  },
+  "references": {
+    "app": {
+      "path": "../knobel-manager-app",
+      "description": "React frontend consuming this API; check it when changing endpoints, schemas or response shapes",
+    },
+  },
+}
