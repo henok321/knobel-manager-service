@@ -51,26 +51,18 @@ func (t *TablesHandler) GetTables(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 
-	gameByID, err := t.gamesService.FindByID(ctx, gameID, sub)
+	tables, err := t.tablesService.FindTables(ctx, gameID, roundNumber, sub)
 	if err != nil {
 		respondError(ctx, writer, err)
 		return
 	}
 
-	for _, round := range gameByID.Rounds {
-		if round.RoundNumber == roundNumber {
-			apiTables := make([]api.Table, len(round.Tables))
-			for i, t := range round.Tables {
-				apiTables[i] = entityTableToAPITable(*t)
-			}
-
-			writeJSON(ctx, writer, http.StatusOK, api.TablesResponse{Tables: apiTables})
-
-			return
-		}
+	apiTables := make([]api.Table, len(tables))
+	for i, table := range tables {
+		apiTables[i] = entityTableToAPITable(table)
 	}
 
-	JSONError(ctx, writer, http.StatusNotFound, "Round not found")
+	writeJSON(ctx, writer, http.StatusOK, api.TablesResponse{Tables: apiTables})
 }
 
 func (t *TablesHandler) GetTable(writer http.ResponseWriter, request *http.Request, gameID, roundNumber, tableNumber int) {
@@ -81,25 +73,13 @@ func (t *TablesHandler) GetTable(writer http.ResponseWriter, request *http.Reque
 		return
 	}
 
-	gameByID, err := t.gamesService.FindByID(ctx, gameID, sub)
+	table, err := t.tablesService.FindTable(ctx, gameID, roundNumber, tableNumber, sub)
 	if err != nil {
 		respondError(ctx, writer, err)
 		return
 	}
 
-	for _, round := range gameByID.Rounds {
-		if round.RoundNumber == roundNumber {
-			for _, currentTable := range round.Tables {
-				if currentTable.TableNumber == tableNumber {
-					writeJSON(ctx, writer, http.StatusOK, api.TableResponse{Table: entityTableToAPITable(*currentTable)})
-
-					return
-				}
-			}
-		}
-	}
-
-	JSONError(ctx, writer, http.StatusNotFound, "Round or table not found")
+	writeJSON(ctx, writer, http.StatusOK, api.TableResponse{Table: entityTableToAPITable(table)})
 }
 
 func (t *TablesHandler) UpdateScores(writer http.ResponseWriter, request *http.Request, gameID, roundNumber, tableNumber int) {

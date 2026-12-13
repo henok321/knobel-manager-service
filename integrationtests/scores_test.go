@@ -291,3 +291,40 @@ func TestConcurrentScoreSubmission(t *testing.T) {
 	assert.Equal(t, 4, countRows(t, db, "SELECT COUNT(*) FROM scores"), "each seat must hold exactly one score")
 	assert.Equal(t, "1:6,5:3,9:2,13:1", tableOneScores(t, db))
 }
+
+func TestScoreSubmissionHidesDatabaseErrorAsInternalError(t *testing.T) {
+	dbConn := setupTestDatabase(t)
+
+	db, err := sql.Open("pgx", dbConn)
+	if err != nil {
+		t.Fatalf("Failed to open database connection: %v", err)
+	}
+	defer db.Close()
+
+	runGooseUp(t, db)
+
+	server := setupTestServer(t)
+
+	executeSQLFile(t, db, "./test_data/games_setup_assigned.sql")
+
+	defer executeSQLFile(t, db, "./test_data/cleanup.sql")
+
+	if _, err := db.ExecContext(t.Context(), "ALTER TABLE game_tables RENAME TO game_tables_unavailable"); err != nil {
+		t.Fatalf("failed to hide the table: %v", err)
+	}
+
+	defer func() {
+		if _, err := db.ExecContext(t.Context(), "ALTER TABLE game_tables_unavailable RENAME TO game_tables"); err != nil {
+			t.Fatalf("failed to restore the table: %v", err)
+		}
+	}()
+
+	newTestRequest(t, testCase{
+		method:             "PUT",
+		endpoint:           "/games/1/rounds/1/tables/1/scores",
+		requestBody:        `{"scores": [{"playerId":1,"score":6},{"playerId":5,"score":3},{"playerId":9,"score":2},{"playerId":13,"score":1}]}`,
+		requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+		expectedStatusCode: http.StatusInternalServerError,
+		expectedBody:       `{"error":"Internal server error"}`,
+	}, server, db)
+}
