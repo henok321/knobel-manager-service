@@ -26,7 +26,6 @@ func withRelations(db *gorm.DB) *gorm.DB {
 		Preload("Owners", orderBy("owner_sub")).
 		Preload("Teams", orderBy("id")).
 		Preload("Teams.Players", orderBy("id")).
-		Preload("Teams.Players.Scores", orderBy("id")).
 		Preload("Rounds", orderBy("round_number")).
 		Preload("Rounds.Tables", orderBy("table_number")).
 		Preload("Rounds.Tables.Players", orderBy("players.id")).
