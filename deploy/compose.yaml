@@ -22,7 +22,7 @@ services:
     env_file: .env
     environment:
       # keyword/value DSN, not a URL: passwords with @ / # % survive unmangled
-      DATABASE_URL: "host=db port=5432 user=${DB_USER} password='${DB_PASSWORD}' dbname=${DB_NAME} sslmode=disable"
+      DATABASE_URL: "host=db port=5432 user=${DB_USER} password='${DB_PASSWORD}' dbname=${DB_NAME} sslmode=disable options='-c lock_timeout=5s -c statement_timeout=10s'"
     depends_on:
       db:
         condition: service_healthy
