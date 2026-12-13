@@ -56,6 +56,22 @@ func TestGameSetup(t *testing.T) {
 				executeSQLFile(t, db, "./test_data/games_setup.sql")
 			},
 		},
+		"Try to setup game with a team without players": {
+			method:             "POST",
+			endpoint:           "/games/1/setup",
+			expectedStatusCode: http.StatusConflict,
+			expectedBody:       `{"error":"Cannot assign players to tables"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup_assignable.sql")
+
+				_, err := db.ExecContext(t.Context(), "INSERT INTO teams (id, team_name, game_id) VALUES (5, 'Team without players', 1)")
+				if err != nil {
+					t.Fatalf("Failed to insert team: %v", err)
+				}
+			},
+			assertions: assertNoTablesAssigned,
+		},
 		"Reset game setup": {
 			method:             "DELETE",
 			endpoint:           "/games/1/setup",

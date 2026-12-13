@@ -195,9 +195,11 @@ func (s *GamesService) ResetSetup(ctx context.Context, gameID int, sub string) e
 }
 
 func teamsMap(game entity.Game) map[int][]int {
-	teams := map[int][]int{}
+	teams := make(map[int][]int, len(game.Teams))
 
 	for _, team := range game.Teams {
+		teams[team.ID] = make([]int, 0, len(team.Players))
+
 		for _, player := range team.Players {
 			teams[team.ID] = append(teams[team.ID], player.ID)
 		}
