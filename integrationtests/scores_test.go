@@ -1,8 +1,10 @@
 package integrationtests
 
 import (
+	"bytes"
 	"database/sql"
 	"net/http"
+	"sync"
 	"testing"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -221,4 +223,71 @@ func TestScores(t *testing.T) {
 			newTestRequest(t, tc, server, db)
 		})
 	}
+}
+
+func TestConcurrentScoreSubmission(t *testing.T) {
+	dbConn := setupTestDatabase(t)
+
+	db, err := sql.Open("pgx", dbConn)
+	if err != nil {
+		t.Fatalf("Failed to open database connection: %v", err)
+	}
+	defer db.Close()
+
+	runGooseUp(t, db)
+
+	server := setupTestServer(t)
+
+	executeSQLFile(t, db, "./test_data/games_setup_assigned.sql")
+
+	defer executeSQLFile(t, db, "./test_data/cleanup.sql")
+
+	put := func(body string) int {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPut,
+			server.URL+"/games/1/rounds/1/tables/1/scores", bytes.NewBufferString(body))
+		if err != nil {
+			t.Errorf("failed to create request: %v", err)
+			return 0
+		}
+
+		request.Header.Set("Authorization", "Bearer sub-1")
+		request.Header.Set("Content-Type", "application/json")
+
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Errorf("failed to perform request: %v", err)
+			return 0
+		}
+		defer response.Body.Close()
+
+		return response.StatusCode
+	}
+
+	var (
+		waitGroup sync.WaitGroup
+		start     = make(chan struct{})
+		statuses  = make([]int, 2)
+	)
+
+	const body = `{"scores": [{"playerId":1,"score":6},{"playerId":5,"score":3},{"playerId":9,"score":2},{"playerId":13,"score":1}]}`
+
+	for i := range statuses {
+		waitGroup.Add(1)
+
+		go func(i int) {
+			defer waitGroup.Done()
+			<-start
+			statuses[i] = put(body)
+		}(i)
+	}
+
+	close(start)
+	waitGroup.Wait()
+
+	for _, status := range statuses {
+		assert.Equal(t, http.StatusOK, status, "a double-clicked submission must not fail")
+	}
+
+	assert.Equal(t, 4, countRows(t, db, "SELECT COUNT(*) FROM scores"), "each seat must hold exactly one score")
+	assert.Equal(t, "1:6,5:3,9:2,13:1", tableOneScores(t, db))
 }
