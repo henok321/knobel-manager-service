@@ -1,0 +1,3 @@
+[sqlfluff]
+# LT02 for INSERT/VALUES changed in sqlfluff 4.6; CodeFactor runs an older version and the two cannot agree.
+exclude_rules = PG01, LT02
