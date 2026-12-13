@@ -14,11 +14,49 @@ import (
 )
 
 type TablesService struct {
-	repo *TablesRepository
+	repo         *TablesRepository
+	gamesService *game.GamesService
 }
 
-func NewTablesService(repo *TablesRepository) *TablesService {
-	return &TablesService{repo}
+func NewTablesService(repo *TablesRepository, gamesService *game.GamesService) *TablesService {
+	return &TablesService{repo: repo, gamesService: gamesService}
+}
+
+func (t *TablesService) FindTables(ctx context.Context, gameID, roundNumber int, sub string) ([]entity.GameTable, error) {
+	gameByID, err := t.gamesService.FindByID(ctx, gameID, sub)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, round := range gameByID.Rounds {
+		if round.RoundNumber != roundNumber {
+			continue
+		}
+
+		tables := make([]entity.GameTable, len(round.Tables))
+		for i, gameTable := range round.Tables {
+			tables[i] = *gameTable
+		}
+
+		return tables, nil
+	}
+
+	return nil, apperror.ErrRoundOrTableNotFound
+}
+
+func (t *TablesService) FindTable(ctx context.Context, gameID, roundNumber, tableNumber int, sub string) (entity.GameTable, error) {
+	tables, err := t.FindTables(ctx, gameID, roundNumber, sub)
+	if err != nil {
+		return entity.GameTable{}, err
+	}
+
+	for _, gameTable := range tables {
+		if gameTable.TableNumber == tableNumber {
+			return gameTable, nil
+		}
+	}
+
+	return entity.GameTable{}, apperror.ErrRoundOrTableNotFound
 }
 
 func (t *TablesService) UpdateScore(ctx context.Context, gameID, roundNumber, tableNumber int, sub string, scoresRequest api.ScoresRequest) (entity.GameTable, error) {
@@ -39,7 +77,11 @@ func (t *TablesService) UpdateScore(ctx context.Context, gameID, roundNumber, ta
 
 		table, err := txRepo.FindTable(ctx, sub, gameID, roundNumber, tableNumber)
 		if err != nil {
-			return apperror.ErrRoundOrTableNotFound
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apperror.ErrRoundOrTableNotFound
+			}
+
+			return fmt.Errorf("cannot find table: %w", err)
 		}
 
 		if lockedGame.Status != entity.StatusInProgress {
