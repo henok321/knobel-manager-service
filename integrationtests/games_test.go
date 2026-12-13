@@ -11,6 +11,38 @@ import (
 	"github.com/henok321/knobel-manager-service/pkg/entity"
 )
 
+func TestRenameGameLeavesTheTreeUntouched(t *testing.T) {
+	dbConn := setupTestDatabase(t)
+
+	db, err := sql.Open("pgx", dbConn)
+	if err != nil {
+		t.Fatalf("Failed to open database connection: %v", err)
+	}
+	defer db.Close()
+
+	runGooseUp(t, db)
+
+	server := setupTestServer(t)
+
+	executeSQLFile(t, db, "./test_data/games_setup_assigned_with_scores.sql")
+	defer executeSQLFile(t, db, "./test_data/cleanup.sql")
+
+	resetAuditEvents(t, db)
+	before := childRowVersions(t, db)
+
+	newTestRequest(t, testCase{
+		method:             http.MethodPut,
+		endpoint:           "/games/1",
+		requestBody:        `{"name":"Game 1 renamed","numberOfRounds":1, "teamSize":4, "tableSize":4}`,
+		requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+		expectedStatusCode: http.StatusOK,
+	}, server, db)
+
+	assert.Equal(t, before, childRowVersions(t, db), "a rename must not write to the preloaded tree")
+	assert.Zero(t, countRows(t, db, "SELECT COUNT(*) FROM audit_events WHERE table_name <> 'games'"),
+		"a rename must not touch any child row")
+}
+
 func TestGames(t *testing.T) {
 	tests := map[string]testCase{
 		"Find games empty": {

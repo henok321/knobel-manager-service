@@ -67,7 +67,7 @@ func (s *GamesService) CreateGame(ctx context.Context, sub string, game *api.Gam
 		Status:         entity.StatusSetup,
 	}
 
-	return s.repo.CreateOrUpdateGame(ctx, &gameModel)
+	return s.repo.CreateGame(ctx, &gameModel)
 }
 
 // Returns the locked game with Owners preloaded and nothing else: Teams and Rounds are always nil.
@@ -118,7 +118,7 @@ func (s *GamesService) UpdateGame(ctx context.Context, id int, sub string, reque
 		gameByID.TableSize = request.TableSize
 		gameByID.NumberOfRounds = request.NumberOfRounds
 
-		updated, err = txRepo.CreateOrUpdateGame(ctx, &gameByID)
+		updated, err = txRepo.UpdateGame(ctx, &gameByID)
 
 		return err
 	})
