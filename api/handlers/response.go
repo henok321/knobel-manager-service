@@ -24,7 +24,6 @@ type ErrorResponse struct {
 	Error string `json:"error"`
 }
 
-// nosniff comes from the SecurityHeaders middleware on every route, so this adds no header of its own.
 func JSONError(ctx context.Context, w http.ResponseWriter, statusCode int, errorMessage string) {
 	writeJSON(ctx, w, statusCode, &ErrorResponse{Error: errorMessage})
 }
