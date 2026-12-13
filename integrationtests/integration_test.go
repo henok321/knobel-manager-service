@@ -285,6 +285,45 @@ func assertTablesAssigned(t *testing.T, db *sql.DB) {
 	assert.NotZero(t, countRows(t, db, seatsOfGameOne), "the seats must be untouched")
 }
 
+// childRowVersions keys every row of the game tree by table and id, with Postgres' xmin:
+// an UPDATE writes a new row version even when no value changes.
+func childRowVersions(t *testing.T, db *sql.DB) map[string]string {
+	t.Helper()
+
+	const query = `SELECT 'teams:' || id, xmin::text FROM teams
+		UNION ALL SELECT 'players:' || id, xmin::text FROM players
+		UNION ALL SELECT 'rounds:' || id, xmin::text FROM rounds
+		UNION ALL SELECT 'game_tables:' || id, xmin::text FROM game_tables
+		UNION ALL SELECT 'scores:' || id, xmin::text FROM scores
+		UNION ALL SELECT 'table_players:' || game_table_id || '-' || player_id, xmin::text FROM table_players`
+
+	rows, err := db.QueryContext(t.Context(), query)
+	if err != nil {
+		t.Fatalf("failed to query child row versions: %v", err)
+	}
+	defer rows.Close()
+
+	versions := make(map[string]string)
+
+	for rows.Next() {
+		var (
+			key     string
+			version string
+		)
+		if err := rows.Scan(&key, &version); err != nil {
+			t.Fatalf("failed to scan child row version: %v", err)
+		}
+
+		versions[key] = version
+	}
+
+	if err := rows.Err(); err != nil {
+		t.Fatalf("failed to read child row versions: %v", err)
+	}
+
+	return versions
+}
+
 func gameStatus(t *testing.T, db *sql.DB) entity.GameStatus {
 	t.Helper()
 

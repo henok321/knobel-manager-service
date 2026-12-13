@@ -93,15 +93,26 @@ func (r *GamesRepository) CountRelated(ctx context.Context, gameID int) (Counts,
 	return counts, err
 }
 
-func (r *GamesRepository) CreateOrUpdateGame(ctx context.Context, game *entity.Game) (entity.Game, error) {
-	err := r.db.WithContext(ctx).Save(game).Error
-	if err != nil {
+func (r *GamesRepository) CreateGame(ctx context.Context, game *entity.Game) (entity.Game, error) {
+	if err := r.db.WithContext(ctx).Save(game).Error; err != nil {
 		return entity.Game{}, err
 	}
 
+	return r.reloadGame(ctx, game.ID)
+}
+
+// UpdateGame writes the game row alone: Save would upsert the whole preloaded tree.
+func (r *GamesRepository) UpdateGame(ctx context.Context, game *entity.Game) (entity.Game, error) {
+	if err := r.db.WithContext(ctx).Omit(clause.Associations).Save(game).Error; err != nil {
+		return entity.Game{}, err
+	}
+
+	return r.reloadGame(ctx, game.ID)
+}
+
+func (r *GamesRepository) reloadGame(ctx context.Context, id int) (entity.Game, error) {
 	var savedGame entity.Game
-	err = r.db.WithContext(ctx).Preload("Owners", orderBy("owner_sub")).First(&savedGame, game.ID).Error
-	if err != nil {
+	if err := r.db.WithContext(ctx).Preload("Owners", orderBy("owner_sub")).First(&savedGame, id).Error; err != nil {
 		return entity.Game{}, err
 	}
 
