@@ -169,12 +169,33 @@ func TestGameSetupMultipleTimes(t *testing.T) {
 		requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
 	}
 
+	firstRoundSeats := func() string {
+		var seats string
+
+		err := db.QueryRowContext(t.Context(), `SELECT string_agg(tp.player_id || '@' || gt.table_number, ',' ORDER BY tp.player_id)
+			FROM table_players tp
+			JOIN game_tables gt ON gt.id = tp.game_table_id
+			JOIN rounds r ON r.id = gt.round_id
+			WHERE r.game_id = 1 AND r.round_number = 1`).Scan(&seats)
+		if err != nil {
+			t.Fatalf("Failed to read the first round seats: %v", err)
+		}
+
+		return seats
+	}
+
+	var previous string
+
 	t.Run("First setup", func(t *testing.T) {
 		newTestRequest(t, tc, server, db)
+
+		previous = firstRoundSeats()
 	})
 
 	t.Run("Second setup", func(t *testing.T) {
 		newTestRequest(t, tc, server, db)
+
+		assert.NotEqual(t, previous, firstRoundSeats(), "a reshuffle right after the first must change the seating")
 	})
 
 	t.Run("Third setup", func(t *testing.T) {

@@ -315,7 +315,7 @@ func (s *GamesService) AssignTables(ctx context.Context, gameID int, sub string)
 		teams := teamsMap(game)
 
 		for i := range game.NumberOfRounds {
-			tables, err := setup.AssignTables(setup.TeamSetup{Teams: teams, TeamSize: game.TeamSize, TableSize: game.TableSize}, time.Now().Unix()-(int64(i)*1000))
+			tables, err := setup.AssignTables(setup.TeamSetup{Teams: teams, TeamSize: game.TeamSize, TableSize: game.TableSize}, time.Now().UnixNano()+int64(i))
 			if err != nil {
 				return apperror.ErrTableAssignment
 			}
