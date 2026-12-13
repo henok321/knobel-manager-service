@@ -57,17 +57,16 @@ CI/CD runs `make openapi-validate` in parallel with lint and test jobs. The buil
 ### Linting
 
 ```bash
-make lint       # Runs the golangci-lint pre-commit hook only (Go, with --fix)
+make lint       # go fmt, go fix, then golangci-lint with --fix (Go only)
 make lint-all   # Runs all pre-commit hooks (golangci-lint, sqlfluff, shellcheck, markdownlint, etc.)
 ```
 
 `make lint` is for quick Go-only linting during development. `make lint-all` runs the complete pre-commit hook suite for
 comprehensive validation before committing.
 
-`make lint` runs golangci-lint through `go tool`, one pass, exiting 0 when `--fix` was all that was needed. Going
-through the pre-commit hook instead would need two invocations, because pre-commit fails a hook that modified files even
-when the tool exited 0. `golangci-lint run --fix` already applies the `formatters:` block, so there is no separate
-`go fmt` step.
+`make lint` runs `go fmt`, `go fix` and then golangci-lint through `go tool`, exiting 0 when `--fix` was all that was
+needed. Going through the pre-commit hook instead would need two invocations, because pre-commit fails a hook that
+modified files even when the tool exited 0.
 
 The directive adds ~185 indirect requires, but they are **not** in the build: nothing links them into the binary, and
 govulncheck does not flag them. Measured cost is ~49 MiB of extra `go mod download` on a cold cache — the Dockerfile's
@@ -201,7 +200,7 @@ scores domain module in `pkg/`.
 **IMPORTANT: All authenticated-endpoint code generates into one package, `gen/api`.**
 
 oapi-codegen generates a single package (`gen/api`) covering every authenticated tag (Games, Teams, Players, Tables,
-Scores). It contains one copy of every schema type, one combined `api.ServerInterface` with all 16 operations, and the
+Scores, Audit). It contains one copy of every schema type, one combined `api.ServerInterface` with all 20 operations, and the
 shared HTTP routing helpers. `gen/health` stays its own package because it uses public (unauthenticated) middleware.
 
 **✅ Correct Usage:**
@@ -211,7 +210,7 @@ shared HTTP routing helpers. `gen/health` stays its own package because it uses 
   `entityGameToAPIGame`)
 - Handlers use `api.*` types for requests and responses
 - Services use `api.*` types for request parameters (e.g. `api.GameCreateRequest`, `api.ScoresRequest`)
-- The modular handlers (`GamesHandler`, `TeamsHandler`, `PlayersHandler`, `TablesHandler`) are kept, each implementing
+- The modular handlers (`GamesHandler`, `TeamsHandler`, `PlayersHandler`, `TablesHandler`, `AuditHandler`) are kept, each implementing
   its slice of operations. They are composed into one `api.ServerInterface` via an embedded combined server in
   `api/routes/routes.go`:
 
@@ -221,6 +220,7 @@ type apiServer struct {
 *handlers.TeamsHandler
 *handlers.PlayersHandler
 *handlers.TablesHandler
+*handlers.AuditHandler
 }
 var _ api.ServerInterface = (*apiServer)(nil)
 ```
@@ -299,11 +299,16 @@ All response writing lives in `api/handlers/response.go`:
 - `writeJSON(ctx, w, status, body)` for **every** 2xx body. It sets `Content-Type`, writes the status, encodes and logs
   an encode failure once. Do not hand-roll the header/encode block: it had grown to 16 copies that logged the identical
   failure at Info, Warn and Error depending on which file you opened.
-- `JSONError(w, message, status)` for a bare error body; `respondError(w, err)` to map an `apperror` sentinel to its
+- `JSONError(ctx, w, status, message)` for a bare error body; `respondError(ctx, w, err)` to map an `apperror` sentinel to its
   status. `respondError` walks a table with `errors.Is`, so a wrapped sentinel still matches. An unmapped error is a
   500, which is why a repository must not leak a raw `gorm` error to a handler.
 - Set `Location` (or any other header) **before** calling `writeJSON` — it writes the header, so anything added
   afterwards is silently dropped.
+
+Input bounds live in the services, not the handlers: `entity.ValidateGameConfig` (team and table size 1–20, rounds
+1–50) and `entity.ValidateName` (1–255 characters, counted in runes like `varchar(255)`), plus an int32 range check on
+scores. The spec declares the same bounds, but the std-http server does not validate bodies, so the Go check is the one
+that counts. Keep both in step.
 
 ### Scores Architecture Note
 
@@ -314,14 +319,22 @@ The Scores operations are part of the unified `gen/api` package, but **scores ar
 
 ### Row Locking
 
-Every path that mutates a game or its children opens `GamesRepository.WithinTransaction`, takes the game row lock
-(`LockGame`, `SELECT … FOR UPDATE`) and only then checks ownership. `UpdateGame`, `WithinSetup` (which is how every team
-and player write happens), `ResetSetup` and `AssignTables` all reach that through `lockGame` in
-`pkg/game/service.go`.
+Every path that mutates a game or its children opens a transaction, takes the game row lock (`LockGame`,
+`SELECT … FOR UPDATE`) and only then checks ownership. `UpdateGame`, `DeleteGame`, `WithinSetup` (team and player
+creates and deletes), `WithinGameLock` (team and player renames, which stay allowed in every status), `ResetSetup` and
+`AssignTables` all reach that through `lockGame` in `pkg/game/service.go`.
+
+Score submission is the one exception in shape, not in effect: `TablesService.UpdateScore` opens its own transaction and
+calls `LockGame` directly, then decides access with the owner-or-super-admin clause of its table query inside the lock.
+It does not go through `requireAccess`, so a non-owner still gets 404 there rather than 403. The lock is what makes
+concurrent submissions for the same table safe and keeps a score from landing after a rewind to `setup` or a move to
+`completed`.
 
 `AddOwner` and `RemoveOwner` go through the same `lockGame` transaction. `AddOwner` calls the unlocked
 `FindByID` first deliberately: it authorizes before the Firebase lookup so a stranger cannot probe which emails exist.
-The write itself re-checks ownership and `ErrAlreadyOwner` under the lock.
+The write itself re-checks ownership and `ErrAlreadyOwner` under the lock. Only a Firebase user-not-found or an
+unverified email becomes 422 `ErrUserNotFound`; any other lookup failure is a 500. Adding by email still answers 200 vs
+422, so whether an account exists stays observable to any signed-in user — closing that needs an invite flow.
 
 `lockGame` returns a game with **only `Owners` preloaded**, because that is all `LockGame` preloads. `Teams` and
 `Rounds` are always nil on that value, and it sits a few lines from a fully hydrated `FindByID` game of the same type
@@ -380,7 +393,7 @@ team's players appearing in `table_players`. Resetting also deletes the scores o
 destroying real scoring history.
 
 Creating and renaming are separate repository methods on purpose — `CreateTeam`/`UpdateTeamName`,
-`CreatePlayer`/`UpdatePlayerName`. Create needs GORM's association cascade (a team is inserted with its players); a
+`CreatePlayer`/`UpdatePlayerName`, and for games `CreateGame`/`UpdateGame` (the update omits all associations). Create needs GORM's association cascade (a team is inserted with its players); a
 rename must not have it, because the entity it was loaded from carries its team, game and rounds, and `Save` walks that
 chain and upserts every row it finds. The rename methods therefore update the single column on the single row. Renaming
 leaves the assignment intact and stays allowed in every status.
@@ -431,8 +444,8 @@ check) → `audit.EventsRepository`. The design rationale, including the rejecte
 
 Authorization is in two halves because `audit_events.game_id` has no foreign key and a game's trail deliberately
 outlives the game. While the game exists, `game_owners` decides. Once it is gone, the trail authorizes itself against
-the `game_owners` events it recorded, so a former owner can still read the deletion. Anyone else gets 404 either way,
-learning nothing about whether the game ever existed.
+the `game_owners` events it recorded, so a former owner can still read the deletion. Anyone else gets 403 while the game
+exists (the same answer as every other game endpoint) and 404 once it is gone.
 
 The response carries whole table rows in `old`/`new`, so **adding a column to an audited table publishes it to every
 owner of that game** with no code change. `TestAuditLogEndpoint` pins the exposed key set for all five audited tables,
@@ -464,8 +477,8 @@ Tests are automatically run by pre-commit hooks on push and by CI/CD.
 
 The project uses Go toolchain directives:
 
-- `github.com/golangci/golangci-lint/v2/cmd/golangci-lint` - linting via `make lint` (keep in step with the pre-commit
-  hook rev)
+- `github.com/golangci/golangci-lint/v2/cmd/golangci-lint` - linting via `make lint` and the golangci-lint
+  pre-commit hooks
 - `github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen` - OpenAPI code generation
 - `golang.org/x/vuln/cmd/govulncheck` - dependency CVE scanning (pre-commit)
 
@@ -510,6 +523,10 @@ Single workflow runs on push to main with dependent jobs:
 - Runs `ansible-playbook deploy/deploy.yml` against the VPS as `root`. It writes
   `/srv/knobel-manager/{compose.yaml,.env}` plus `/srv/edge/sites/knobel-manager.caddy`, then
   `docker compose up -d --wait`, so the server never drifts from the repo
+- The pipeline deploys the immutable `main-<short sha>` image tag, not the moving `main` tag, so a slower build of an
+  older commit cannot overwrite what gets deployed
+- The production DSN sets `lock_timeout=5s` and `statement_timeout=10s`. They also apply to the goose migrations at
+  startup: a migration that runs longer than 10 s aborts startup and fails the deploy
 - The **host** is not this repo's job. Docker, firewall, swap, SSH, backups and the shared Caddy come
   from [henok321/homelab](https://github.com/henok321/homelab); `deploy.yml` asserts
   `/srv/edge` exists and refuses to run otherwise
