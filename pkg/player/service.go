@@ -39,10 +39,21 @@ func (s PlayersService) CreatePlayer(ctx context.Context, request api.PlayersReq
 
 	var created entity.Player
 
-	err = s.gamesService.WithinSetup(ctx, teamByID.GameID, sub, func(ctx context.Context, tx *gorm.DB, _ entity.Game) error {
+	err = s.gamesService.WithinSetup(ctx, teamByID.GameID, sub, func(ctx context.Context, tx *gorm.DB, gameByID entity.Game) error {
+		txRepo := NewPlayersRepository(tx)
+
+		count, err := txRepo.CountByTeam(ctx, teamID)
+		if err != nil {
+			return err
+		}
+
+		if count >= gameByID.TeamSize {
+			return apperror.ErrTeamSizeNotAllowed
+		}
+
 		player := entity.Player{Name: request.Name, TeamID: teamID}
 
-		saved, err := NewPlayersRepository(tx).CreatePlayer(ctx, &player)
+		saved, err := txRepo.CreatePlayer(ctx, &player)
 		if err != nil {
 			return err
 		}

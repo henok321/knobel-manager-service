@@ -27,6 +27,14 @@ func (r *PlayersRepository) FindPlayerByID(ctx context.Context, id int) (entity.
 	return player, nil
 }
 
+func (r *PlayersRepository) CountByTeam(ctx context.Context, teamID int) (int, error) {
+	var count int64
+
+	err := r.db.WithContext(ctx).Model(&entity.Player{}).Where("team_id = ?", teamID).Count(&count).Error
+
+	return int(count), err
+}
+
 func (r *PlayersRepository) CreatePlayer(ctx context.Context, player *entity.Player) (entity.Player, error) {
 	err := r.db.WithContext(ctx).Save(player).Error
 	if err != nil {
