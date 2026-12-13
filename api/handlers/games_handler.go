@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
+	"time"
 
 	"firebase.google.com/go/v4/auth"
 
@@ -18,6 +20,11 @@ type GamesHandler struct {
 	gamesService *game.GamesService
 	users        middleware.FirebaseAuth
 }
+
+const (
+	ownerEmailLookupTimeout = 2 * time.Second
+	maxOwnerIDsPerLookup    = 100
+)
 
 func NewGamesHandler(gamesService *game.GamesService, users middleware.FirebaseAuth) *GamesHandler {
 	return &GamesHandler{gamesService, users}
@@ -43,15 +50,23 @@ func (h *GamesHandler) enrichOwnerEmails(ctx context.Context, games ...*api.Game
 		return
 	}
 
-	result, err := h.users.GetUsers(ctx, ids)
-	if err != nil {
-		slog.WarnContext(ctx, "owner email enrichment failed", "error", err)
-		return
-	}
+	ctx, cancel := context.WithTimeout(ctx, ownerEmailLookupTimeout)
+	defer cancel()
 
-	emailByUID := make(map[string]string, len(result.Users))
-	for _, user := range result.Users {
-		emailByUID[user.UID] = user.Email
+	emailByUID := make(map[string]string, len(ids))
+
+	// Firebase rejects more than maxOwnerIDsPerLookup identifiers in one call and answers none of them.
+	for chunk := range slices.Chunk(ids, maxOwnerIDsPerLookup) {
+		result, err := h.users.GetUsers(ctx, chunk)
+		if err != nil {
+			slog.WarnContext(ctx, "owner email enrichment failed", "error", err)
+
+			break
+		}
+
+		for _, user := range result.Users {
+			emailByUID[user.UID] = user.Email
+		}
 	}
 
 	for _, g := range games {

@@ -12,6 +12,9 @@ import (
 
 type FirebaseAuthMock struct{}
 
+// GetUsers, like the real client, refuses more than 100 identifiers in one call.
+const maxIdentifiersPerLookup = 100
+
 // VerifyIDToken treats the token string as the UID; the health-check probe token must fail.
 func (m FirebaseAuthMock) VerifyIDToken(_ context.Context, idToken string) (*auth.Token, error) {
 	if idToken == "health-check-invalid-token" {
@@ -46,6 +49,10 @@ func (m FirebaseAuthMock) GetUserByEmail(_ context.Context, email string) (*auth
 }
 
 func (m FirebaseAuthMock) GetUsers(_ context.Context, identifiers []auth.UserIdentifier) (*auth.GetUsersResult, error) {
+	if len(identifiers) > maxIdentifiersPerLookup {
+		return nil, fmt.Errorf("too many identifiers: %d", len(identifiers))
+	}
+
 	result := &auth.GetUsersResult{}
 
 	for _, id := range identifiers {
