@@ -53,6 +53,12 @@ func TestInputBounds(t *testing.T) {
 			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
 			expectedStatusCode: http.StatusBadRequest,
 		},
+		"Create game with a NUL byte in the name": {
+			method: http.MethodPost, endpoint: "/games",
+			requestBody:        `{"name":"a\u0000b","teamSize":4,"tableSize":4,"numberOfRounds":2}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusBadRequest,
+		},
 		"Create game with zero team size": {
 			method: http.MethodPost, endpoint: "/games",
 			requestBody:        gameBody("A", 0, 4, 2),
