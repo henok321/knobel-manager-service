@@ -63,7 +63,7 @@ them later renames nothing, it just breaks the connection. To rotate the passwor
 
 2. Update the `DB_PASSWORD` secret in GitHub.
 3. Re-run the pipeline. Until it finishes, new DB connections fail — the app still holds the old password.
-   Then `rm /srv/knobel-manager/.env.*~`, those backups carry the old value.
+   The playbook deletes the `.env.*~` backups that an older version of the template left behind.
 
 Use a dedicated Firebase service account with no IAM role — the app only verifies ID tokens. Any key of the
 project can mint tokens for arbitrary users, so revoke it if the VPS is compromised.

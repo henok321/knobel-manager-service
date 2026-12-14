@@ -89,6 +89,24 @@
         mode: "0640"
       no_log: true
 
+    # the template used to be written with "backup: true", so copies of rotated secrets are
+    # still lying next to the file
+    - name: Leftover .env backups
+      ansible.builtin.find:
+        paths: "{{ app_dir }}"
+        patterns: ".env.*~"
+        hidden: true
+        file_type: file
+      register: env_backups
+
+    - name: Remove leftover .env backups
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ env_backups.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+
     - name: Caddy site
       ansible.builtin.copy:
         src: site.caddy
