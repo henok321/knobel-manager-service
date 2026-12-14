@@ -29,6 +29,44 @@ func TestOwners(t *testing.T) {
 					"expected sub-2 to be an owner")
 			},
 		},
+		"Add owner malformed email": {
+			method:             "POST",
+			endpoint:           "/games/1/owners",
+			requestBody:        `{"email":"not-an-email"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusUnprocessableEntity,
+			expectedBody:       `{"error":"No user found for the given email"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup.sql")
+			},
+			assertions: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+
+				assert.Equal(t, 1, countRows(t, db, "SELECT count(*) FROM game_owners WHERE game_id=1"),
+					"a malformed address must not add an owner")
+			},
+		},
+		"Add owner email with two at signs": {
+			method:             "POST",
+			endpoint:           "/games/1/owners",
+			requestBody:        `{"email":"a@b@c"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
+			expectedStatusCode: http.StatusUnprocessableEntity,
+			expectedBody:       `{"error":"No user found for the given email"}`,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup.sql")
+			},
+		},
+		"Add owner malformed email as stranger": {
+			method:             "POST",
+			endpoint:           "/games/1/owners",
+			requestBody:        `{"email":"not-an-email"}`,
+			requestHeaders:     map[string]string{"Authorization": "Bearer sub-2"},
+			expectedStatusCode: http.StatusForbidden,
+			setup: func(db *sql.DB) {
+				executeSQLFile(t, db, "./test_data/games_setup.sql")
+			},
+		},
 		"Add owner unknown email": {
 			method:             "POST",
 			endpoint:           "/games/1/owners",

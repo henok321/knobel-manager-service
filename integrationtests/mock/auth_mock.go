@@ -3,6 +3,7 @@ package mock
 import (
 	"context"
 	"fmt"
+	"net/mail"
 	"strings"
 
 	"firebase.google.com/go/v4/auth"
@@ -41,7 +42,16 @@ func (m FirebaseAuthMock) GetUserByEmail(_ context.Context, email string) (*auth
 	}
 
 	uid, ok := strings.CutSuffix(email, "@example.org")
-	if !ok || uid == "" || uid == "ghost" {
+	if !ok {
+		// The real client validates the address format before it looks anything up.
+		if _, err := mail.ParseAddress(email); err != nil {
+			return nil, fmt.Errorf("invalid email: %w", err)
+		}
+
+		return nil, middleware.ErrUserNotFound
+	}
+
+	if uid == "" || uid == "ghost" {
 		return nil, middleware.ErrUserNotFound
 	}
 
