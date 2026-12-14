@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"strings"
 	"unicode/utf8"
 
 	"github.com/henok321/knobel-manager-service/pkg/apperror"
@@ -18,6 +19,11 @@ const (
 
 func ValidateName(name string) error {
 	if length := utf8.RuneCountInString(name); length < 1 || length > MaxNameLength {
+		return apperror.ErrInvalidName
+	}
+
+	// Postgres rejects a NUL in text (SQLSTATE 22021), which would surface as a 500.
+	if strings.ContainsRune(name, 0) {
 		return apperror.ErrInvalidName
 	}
 
