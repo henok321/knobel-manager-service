@@ -261,11 +261,6 @@ func (s *GamesService) AddOwner(ctx context.Context, gameID int, callerSub, emai
 		return entity.Game{}, fmt.Errorf("cannot look up user by email: %w", err)
 	}
 
-	// An unverified address is indistinguishable from a missing one: no oracle for self-registered emails.
-	if !record.EmailVerified {
-		return entity.Game{}, apperror.ErrUserNotFound
-	}
-
 	var updated entity.Game
 
 	err = s.repo.WithinTransaction(ctx, func(ctx context.Context, txRepo *GamesRepository) error {

@@ -82,16 +82,15 @@ func TestOwners(t *testing.T) {
 			endpoint:           "/games/1/owners",
 			requestBody:        `{"email":"unverified@example.org"}`,
 			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
-			expectedStatusCode: http.StatusUnprocessableEntity,
-			expectedBody:       `{"error":"No user found for the given email"}`,
+			expectedStatusCode: http.StatusOK,
 			setup: func(db *sql.DB) {
 				executeSQLFile(t, db, "./test_data/games_setup.sql")
 			},
 			assertions: func(t *testing.T, db *sql.DB) {
 				t.Helper()
 
-				assert.Equal(t, 0, countRows(t, db, "SELECT count(*) FROM game_owners WHERE owner_sub='unverified'"),
-					"an unverified address must not become an owner")
+				assert.Equal(t, 1, countRows(t, db, "SELECT count(*) FROM game_owners WHERE owner_sub='unverified'"),
+					"accounts are created by an admin, so an unverified address must still be addable")
 			},
 		},
 		"Add owner fails while Firebase is unavailable": {
