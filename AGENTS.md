@@ -181,7 +181,7 @@ Each domain module (`pkg/game`, `pkg/team`, `pkg/player`, `pkg/table`) follows t
 - `repository.go` - Database operations (GORM), exported concrete struct (e.g. `*GamesRepository`)
 - `service.go` - Business logic, exported concrete struct (e.g. `*GamesService`)
 
-Modules are wired directly in `api/routes/routes.go` (e.g. `game.NewGamesService(game.NewGamesRepository(db))`)
+Modules are wired directly in `api/routes/routes.go` (e.g. `game.NewGamesService(game.NewGamesRepository(db), authClient)`)
 and injected into handlers as concrete pointer types. Note: scores are handled by `TablesHandler` — there is no separate
 scores domain module in `pkg/`.
 
