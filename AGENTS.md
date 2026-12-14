@@ -306,7 +306,7 @@ All response writing lives in `api/handlers/response.go`:
   afterwards is silently dropped.
 
 Input bounds live in the services, not the handlers: `entity.ValidateGameConfig` (team and table size 1–20, rounds
-1–50) and `entity.ValidateName` (1–255 characters, counted in runes like `varchar(255)`), plus an int32 range check on
+1–50) and `entity.ValidateName` (1–255 characters, counted in runes like `varchar(255)`, no NUL byte), plus an int32 range check on
 scores. The spec declares the same bounds, but the std-http server does not validate bodies, so the Go check is the one
 that counts. Keep both in step.
 
@@ -332,8 +332,9 @@ concurrent submissions for the same table safe and keeps a score from landing af
 
 `AddOwner` and `RemoveOwner` go through the same `lockGame` transaction. `AddOwner` calls the unlocked
 `FindByID` first deliberately: it authorizes before the Firebase lookup so a stranger cannot probe which emails exist.
-The write itself re-checks ownership and `ErrAlreadyOwner` under the lock. Only a Firebase user-not-found or an
-unverified email becomes 422 `ErrUserNotFound`; any other lookup failure is a 500. Adding by email still answers 200 vs
+The write itself re-checks ownership and `ErrAlreadyOwner` under the lock. A malformed address or a Firebase
+user-not-found becomes 422 `ErrUserNotFound`; any other lookup failure is a 500. Email verification is deliberately not
+required: accounts are created by hand in the Firebase console, unverified, and the app has no verification flow. Adding by email still answers 200 vs
 422, so whether an account exists stays observable to any signed-in user — closing that needs an invite flow.
 
 `lockGame` returns a game with **only `Owners` preloaded**, because that is all `LockGame` preloads. `Teams` and
@@ -523,8 +524,9 @@ Single workflow runs on push to main with dependent jobs:
 - Runs `ansible-playbook deploy/deploy.yml` against the VPS as `root`. It writes
   `/srv/knobel-manager/{compose.yaml,.env}` plus `/srv/edge/sites/knobel-manager.caddy`, then
   `docker compose up -d --wait`, so the server never drifts from the repo
-- The pipeline deploys the immutable `main-<short sha>` image tag, not the moving `main` tag, so a slower build of an
-  older commit cannot overwrite what gets deployed
+- The pipeline deploys the immutable `main-<short sha>` image tag, not the moving `main` tag, and skips the deploy
+  when `main` has already moved past the commit, so a slower build of an older commit cannot overwrite what gets
+  deployed
 - The production DSN sets `lock_timeout=5s` and `statement_timeout=10s`. They also apply to the goose migrations at
   startup: a migration that runs longer than 10 s aborts startup and fails the deploy
 - The **host** is not this repo's job. Docker, firewall, swap, SSH, backups and the shared Caddy come
