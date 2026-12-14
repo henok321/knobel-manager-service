@@ -62,6 +62,7 @@ func TestScores(t *testing.T) {
 			method:             "PUT",
 			endpoint:           "/games/2/rounds/1/tables/1/scores",
 			expectedStatusCode: http.StatusNotFound,
+			expectedBody:       `{"error":"Round or table not found"}`,
 			requestBody:        `{"scores": [{"playerId":1,"score":6},{"playerId":5,"score":3},{"playerId":9,"score":2},{"playerId":13,"score":1}]}`,
 			requestHeaders:     map[string]string{"Authorization": "Bearer sub-1"},
 			setup: func(db *sql.DB) {

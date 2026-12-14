@@ -71,10 +71,11 @@ func (t *TablesService) UpdateScore(ctx context.Context, gameID, roundNumber, ta
 
 	err := t.repo.WithinTransaction(ctx, func(ctx context.Context, tx *gorm.DB) error {
 		// The game row lock serializes score writes against each other and against a status transition.
+		// A foreign game answers ErrRoundOrTableNotFound, so a missing one must not answer differently.
 		lockedGame, err := game.NewGamesRepository(tx).LockGame(ctx, gameID)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return apperror.ErrGameNotFound
+				return apperror.ErrRoundOrTableNotFound
 			}
 
 			return fmt.Errorf("cannot lock game: %w", err)
