@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/mail"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -242,6 +244,12 @@ func (s *GamesService) AddOwner(ctx context.Context, gameID int, callerSub, emai
 	// Authorize before the Firebase lookup so a stranger cannot probe which emails exist.
 	if _, err := s.FindByID(ctx, gameID, callerSub); err != nil {
 		return entity.Game{}, err
+	}
+
+	// Firebase rejects a malformed address itself, with an error that is not "user not found".
+	email = strings.TrimSpace(email)
+	if address, err := mail.ParseAddress(email); err != nil || address.Address != email {
+		return entity.Game{}, apperror.ErrUserNotFound
 	}
 
 	record, err := s.users.GetUserByEmail(ctx, email)
