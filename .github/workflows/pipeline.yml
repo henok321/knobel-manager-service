@@ -182,7 +182,8 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event.inputs.skipChecks != 'true'
     runs-on: ubuntu-latest
-    permissions: { }
+    permissions:
+      contents: read
     environment:
       name: production
     concurrency:
@@ -193,10 +194,25 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # the concurrency group serializes deploys but not in commit order: a slow older build
+      # would deploy after a fast newer one and roll production back
+      - name: Check whether this commit is still the tip of main
+        id: tip
+        run: |
+          remote_sha=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$remote_sha" = "$GITHUB_SHA" ]; then
+            echo "current=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "main has moved on to $remote_sha, skipping the deploy of $GITHUB_SHA"
+            echo "current=false" >>"$GITHUB_OUTPUT"
+          fi
+
       - name: Install Ansible
+        if: steps.tip.outputs.current == 'true'
         run: pipx install --include-deps ansible==14.2.0
 
       - name: Provision and deploy
+        if: steps.tip.outputs.current == 'true'
         env:
           KEY: ${{ secrets.VPS_SSH_KEY }}
           HOST: ${{ vars.VPS_HOST }}
