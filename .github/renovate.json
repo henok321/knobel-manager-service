@@ -4,8 +4,9 @@
   "minimumReleaseAge": "3 days",
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "description": "Security fixes skip the release age",
+    "description": "Security fixes skip the release age; no automerge, so a fresh release gets a human look before it deploys",
     "minimumReleaseAge": null,
+    "automerge": false,
     "labels": [
       "security"
     ]
@@ -53,6 +54,11 @@
       ],
       "matchDepTypes": [
         "indirect"
+      ],
+      "matchPackageNames": [
+        "!github.com/golangci/golangci-lint/v2",
+        "!github.com/oapi-codegen/oapi-codegen/v2",
+        "!golang.org/x/vuln"
       ],
       "enabled": true,
       "groupName": "indirect Go modules",
