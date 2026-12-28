@@ -125,13 +125,33 @@ jobs:
           TESTCONTAINERS_RYUK_DISABLED: true
         run: make test
 
+  vulncheck:
+    name: Check Go Vulnerabilities
+    runs-on: ubuntu-latest
+    permissions: { }
+    if: ${{ github.event.inputs.skipChecks != 'true' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+          check-latest: true
+          cache: true
+
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
   build:
     name: Build Docker Image
-    needs: [ validate-openapi, lint, test ]
+    needs: [ validate-openapi, lint, test, vulncheck ]
     if: |
       always() &&
       (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') &&
-      (github.event.inputs.skipChecks == 'true' || (needs.validate-openapi.result == 'success' && needs.lint.result == 'success' && needs.test.result == 'success'))
+      (github.event.inputs.skipChecks == 'true' || (needs.validate-openapi.result == 'success' && needs.lint.result == 'success' && needs.test.result == 'success' && needs.vulncheck.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
