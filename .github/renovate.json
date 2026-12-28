@@ -48,7 +48,7 @@
       "enabled": true
     },
     {
-      "description": "Indirect Go modules go stale otherwise; one grouped weekly PR keeps the noise down",
+      "description": "Indirect modules are mostly tool deps; bumping them apart from their tools breaks the build. They move with direct deps and tools; security fixes still come as PRs",
       "matchManagers": [
         "gomod"
       ],
@@ -60,11 +60,7 @@
         "!github.com/oapi-codegen/oapi-codegen/v2",
         "!golang.org/x/vuln"
       ],
-      "enabled": true,
-      "groupName": "indirect Go modules",
-      "schedule": [
-        "before 6am on monday"
-      ]
+      "enabled": false
     },
     {
       "description": "A postgres major bump needs pg_upgrade on the server, never an automerge",
