@@ -2,6 +2,15 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "automerge": true,
   "minimumReleaseAge": "3 days",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "description": "Security fixes skip the release age; no automerge, so a fresh release gets a human look before it deploys",
+    "minimumReleaseAge": null,
+    "automerge": false,
+    "labels": [
+      "security"
+    ]
+  },
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests"
@@ -39,10 +48,23 @@
       "enabled": true
     },
     {
+      "description": "Indirect Go modules go stale otherwise; one grouped weekly PR keeps the noise down",
+      "matchManagers": [
+        "gomod"
+      ],
       "matchDepTypes": [
         "indirect"
       ],
-      "enabled": false
+      "matchPackageNames": [
+        "!github.com/golangci/golangci-lint/v2",
+        "!github.com/oapi-codegen/oapi-codegen/v2",
+        "!golang.org/x/vuln"
+      ],
+      "enabled": true,
+      "groupName": "indirect Go modules",
+      "schedule": [
+        "before 6am on monday"
+      ]
     },
     {
       "description": "A postgres major bump needs pg_upgrade on the server, never an automerge",
