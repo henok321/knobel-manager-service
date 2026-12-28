@@ -56,6 +56,16 @@
         "major"
       ],
       "enabled": false
+    },
+    {
+      "description": "Action digests change almost daily; a release age would reset with every new digest and block automerge forever",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAge": null
     }
   ]
 }
