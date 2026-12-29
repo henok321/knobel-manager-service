@@ -1,5 +1,8 @@
 # Knobel Manager Service
 
+> [!IMPORTANT]
+> This repository has moved to [henok321/knobel-manager](https://github.com/henok321/knobel-manager/tree/main/service) and is archived. Development continues in the monorepo.
+
 [![CI/CD Pipeline](https://github.com/henok321/knobel-manager-service/actions/workflows/pipeline.yml/badge.svg)](https://github.com/henok321/knobel-manager-service/actions/workflows/pipeline.yml)
 [![CodeQL Advanced](https://github.com/henok321/knobel-manager-service/actions/workflows/codeql.yml/badge.svg)](https://github.com/henok321/knobel-manager-service/actions/workflows/codeql.yml)
 [![CodeFactor](https://www.codefactor.io/repository/github/henok321/knobel-manager-service/badge)](https://www.codefactor.io/repository/github/henok321/knobel-manager-service)
